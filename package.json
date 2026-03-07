@@ -1,0 +1,25 @@
+{
+  "name": "sketch2html",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "sketch2html": "./dist/cli.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@resvg/resvg-js": "^2.6.2",
+    "fflate": "^0.8.2",
+    "pngjs": "^7.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.6.0",
+    "@types/pngjs": "^6.0.5",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.4"
+  }
+}

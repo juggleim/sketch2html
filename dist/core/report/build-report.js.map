@@ -1,0 +1,1 @@
+{"version":3,"file":"build-report.js","sourceRoot":"","sources":["../../../src/core/report/build-report.ts"],"names":[],"mappings":"AAgBA,MAAM,UAAU,WAAW,CAAC,SAAiB,EAAE,MAAsD;IACnG,OAAO;QACL,SAAS;QACT,WAAW,EAAE,IAAI,IAAI,EAAE,CAAC,WAAW,EAAE;QACrC,GAAG,MAAM;KACV,CAAC;AACJ,CAAC"}
