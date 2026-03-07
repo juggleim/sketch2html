@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { runCli } from '../../src/index.ts';
 
-const fixture = '/Users/panyantong/juggle/doc/Juggle-Login.sketch';
+const fixture = 'file.sketch';
 
 describe('Juggle Login acceptance', () => {
   it('inspects the provided sketch sample when the file exists', async () => {

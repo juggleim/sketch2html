@@ -385,7 +385,7 @@ import { describe, expect, it } from 'vitest';
 import { existsSync } from 'node:fs';
 import { runCli } from '../../src/index';
 
-const fixture = '/Users/panyantong/juggle/doc/Juggle-Login.sketch';
+const fixture = 'file.sketch';
 
 describe('Juggle Login acceptance', () => {
   it('builds the provided sketch sample when the file exists', async () => {
@@ -436,5 +436,5 @@ Expected: PASS
 
 **Run real sample build**
 
-Run: `node dist/cli.js build /Users/panyantong/juggle/doc/Juggle-Login.sketch --out-dir ./dist-sample`
+Run: `node dist/cli.js build file.sketch --out-dir ./dist-sample`
 Expected: 生成 `index.html`、`artboards/`、`styles/`、`assets/`、`report.json`

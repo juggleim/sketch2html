@@ -10,7 +10,7 @@
 - 导出位图与图标资源为 PNG / SVG
 - 输出可审计的导出报告
 
-当前输入样本为 `/Users/panyantong/juggle/doc/Juggle-Login.sketch`。对该样本的抽样结果表明，文件主要由 `rectangle`、`group`、`text`、`shapePath`、`shapeGroup`、`symbolInstance`、`bitmap` 组成，没有 blur 和 clipping mask，仅有少量 shadow 与 gradient，适合采用纯解析 `.sketch` 压缩包并混合渲染的路线。
+当前输入样本为 `file.sketch`。对该样本的抽样结果表明，文件主要由 `rectangle`、`group`、`text`、`shapePath`、`shapeGroup`、`symbolInstance`、`bitmap` 组成，没有 blur 和 clipping mask，仅有少量 shadow 与 gradient，适合采用纯解析 `.sketch` 压缩包并混合渲染的路线。
 
 ## 目标
 

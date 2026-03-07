@@ -1,61 +1,69 @@
 # Sketch2HTML
 
-一个不依赖 Sketch App / `sketchtool` 的 CLI，用于将 `.sketch` 文件导出为：
+一个**不依赖 Sketch App / `sketchtool`** 的 CLI。  
+输入 `.sketch`，输出可预览、可交付的静态页面包（HTML + CSS + PNG/SVG/字体 + 报告）。
 
-- 每个 artboard 单独页面
-- 索引页
-- CSS
-- PNG / SVG / 字体资源
-- 导出报告 `report.json`
+## 项目定位
 
-## 环境要求
+- 目标：高保真还原设计稿视觉效果，便于交付评审、切图核对、前端对照开发。
+- 非目标：自动生成语义化业务页面或可维护组件工程。
+
+## 核心能力
+
+- 解析 `.sketch` ZIP 结构，枚举 page / artboard
+- 每个 artboard 输出独立 HTML 页面 + 公共索引页
+- 导出 CSS、PNG/SVG 字体资源、`report.json`
+- 支持 `symbolMaster / symbolInstance` 展开与缩放
+- 支持常见图层：`rectangle` / `text` / `bitmap` / `shapeGroup` / `shapePath`
+- 支持样式：纯色、线性渐变、边框、阴影、透明度、旋转、圆角
+- 富文本分段颜色输出（attributed string）
+- 小图标自动降级栅格化（`@2x/@4x/@8x`），默认使用 `@4x`
+- `report.json` 内置矢量越界检测（`vectorPathOverflow`）
+
+## 快速开始
+
+### 1. 环境
 
 - Node.js 20+
 - npm 10+
 
-## 安装依赖
+### 2. 安装
 
 ```bash
 npm install
 ```
 
-## 开发命令
+### 3. 构建
 
 ```bash
-npm test
-npm run typecheck
 npm run build
 ```
 
-## CLI 用法
-
-### 分析 Sketch
+### 4. 分析 Sketch
 
 ```bash
 node dist/cli.js inspect /path/to/file.sketch
 ```
 
-输出：
-
-- page 列表
-- artboard 列表
+输出包含：
+- page / artboard 列表
 - 图层类型统计
-- 风险特性统计
+- 风险特性统计（blur、mask、blendMode、symbolInstance 等）
 
-### 构建静态产物
+### 5. 导出静态产物
 
 ```bash
 node dist/cli.js build /path/to/file.sketch --out-dir ./dist
 ```
 
-可选参数：
+常用参数：
 
-- `--page <name>`：只导出指定 page
-- `--artboard <name>`：只导出指定 artboard
-- `--svg-mode <file|inline>`：SVG 输出模式，默认 `file`
-- `--vector-png-scale <2|4|8>`：矢量降级 PNG 的倍率档位，默认 `4`
+- `--page <name>`：仅导出指定 page
+- `--artboard <name|id>`：仅导出指定 artboard
+- `--svg-mode <file|inline>`：SVG 输出方式，默认 `file`
+- `--vector-png-scale <2|4|8>`：矢量降级 PNG 倍率，默认 `4`
 
-## 输出目录
+## 输出结构
 
 ```text
 dist/
@@ -69,24 +77,48 @@ dist/
     fonts/
 ```
 
-## 当前支持
+## 便携分发（推荐开源发布方式）
 
-- 读取 `.sketch` zip 结构
-- page / artboard 枚举
-- symbol master / symbol instance 展开
-- rectangle / text / bitmap / shapeGroup / shapePath
-- 纯色、按 Sketch `from/to` 方向映射的线性渐变、边框、阴影、透明度、旋转
-- 文本字体族/字重/斜体归一化，例如 `PingFangSC-Semibold -> PingFang SC 600`
-- 多段 attributed text 的颜色分段输出，以及从 `points.cornerRadius` 还原圆角
-- 小尺寸纯矢量 icon 组会自动合并并栅格化导出为单个 PNG（仅输出 `@2x/@4x/@8x` 档位，默认 `@4x`），避免碎片化 `<img>` 叠加和缩放失真
-- 小尺寸 symbol 内单矢量图标会自动降级导出为 PNG（仅输出 `@2x/@4x/@8x` 档位，HTML 默认使用 `@4x`），减少浏览器 SVG 渲染差异带来的毛刺/形变
-- PNG / SVG / 字体资源导出
-- PNG 默认保持原图导出避免重采样失真；仅当源图恰好匹配 2x 显示尺寸时导出为 `@2x.png`
-- `report.json` 增加 `vectorPathOverflow` 检测结果，自动标记 symbol 展开后路径坐标超出 frame 的可疑 vector
+只复制 `dist/` 到其他目录会缺少运行时依赖（例如 `@resvg/resvg-js`）。  
+请使用便携构建命令：
 
-## 当前限制
+```bash
+npm run build:portable
+```
 
-- 目标是高保真静态导出，不是语义化网页重建
-- 高级 mask、blur、复杂混合模式和极端文本排版尚未完整覆盖
-- 复杂布尔运算和部分多片段 icon 组合仍可能降级为 SVG
-- 遇到无法可靠 HTML 化的图层，应优先降级为 SVG
+默认输出 `release/portable/`，包含：
+
+- `dist/`（编译产物）
+- `node_modules/`（仅生产依赖）
+- 启动脚本 `sketch2html`
+
+运行：
+
+```bash
+./release/portable/sketch2html build /path/to/file.sketch --out-dir ./dist
+```
+
+## 设计与还原策略
+
+- 小尺寸复杂 icon 优先栅格化，降低浏览器 SVG 抗锯齿差异
+- symbol 实例支持样式着色透传，避免图标色偏
+- 对描边型矢量做视口外扩，减少边缘裁切
+- 对文本 font descriptor 做家族/字重/斜体归一化
+
+## 已知限制
+
+- 高保真静态导出优先，不保证语义化结构
+- 高级 mask、复杂 blur、极端排版仍有覆盖盲区
+- 复杂布尔运算图形在部分场景会降级为位图或 SVG
+
+## 开发
+
+```bash
+npm run typecheck
+npm test
+npm run build
+```
+
+## License
+
+[MIT](./LICENSE)
