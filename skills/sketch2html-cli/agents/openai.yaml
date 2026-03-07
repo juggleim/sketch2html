@@ -1,0 +1,4 @@
+interface:
+  display_name: "Sketch2HTML CLI"
+  short_description: "将 Sketch 稿导出为高保真 HTML/CSS/PNG/SVG/资源"
+  default_prompt: "Use $sketch2html-cli to inspect a .sketch file, export selected artboards, explain what this tool can do, how to install it, and how to export .sketch files."

@@ -122,3 +122,8 @@ npm run build
 ## License
 
 [MIT](./LICENSE)
+
+## 社区与协作
+
+- 贡献说明：`CONTRIBUTING.md`
+- 版本变更：`CHANGELOG.md`
