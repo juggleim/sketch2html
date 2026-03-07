@@ -9,15 +9,14 @@ function toSvgColor(color) {
 }
 function resolveVectorViewport(node) {
     const strokeWidth = node.style.borders[0]?.width ?? 0;
-    const hasZeroWidth = node.frame.width === 0 && strokeWidth > 0;
-    const hasZeroHeight = node.frame.height === 0 && strokeWidth > 0;
+    const strokeBleed = strokeWidth > 0 ? strokeWidth / 2 : 0;
     return {
-        outerOffsetX: hasZeroWidth ? -strokeWidth / 2 : 0,
-        outerOffsetY: hasZeroHeight ? -strokeWidth / 2 : 0,
-        width: hasZeroWidth ? strokeWidth : node.frame.width,
-        height: hasZeroHeight ? strokeWidth : node.frame.height,
-        innerTranslateX: hasZeroWidth ? strokeWidth / 2 : 0,
-        innerTranslateY: hasZeroHeight ? strokeWidth / 2 : 0
+        outerOffsetX: -strokeBleed,
+        outerOffsetY: -strokeBleed,
+        width: node.frame.width + strokeBleed * 2,
+        height: node.frame.height + strokeBleed * 2,
+        innerTranslateX: strokeBleed,
+        innerTranslateY: strokeBleed
     };
 }
 function renderVectorPathMarkup(node) {

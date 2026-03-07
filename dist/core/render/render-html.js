@@ -39,18 +39,14 @@ function renderNode(node, options) {
             return `<div class="${className}">${renderSvgNode(node)}</div>`;
         }
         const src = options.vectorSources?.[node.id] ?? '';
-        const srcSet = options.vectorSrcSets?.[node.id];
-        const srcSetAttribute = srcSet ? ` srcset="${escapeHtml(srcSet)}"` : '';
-        return `<img class="${className}" src="${escapeHtml(src)}"${srcSetAttribute} alt="${escapeHtml(node.name)}" />`;
+        return `<img class="${className}" src="${escapeHtml(src)}" alt="${escapeHtml(node.name)}" />`;
     }
     return `<div class="${className}"></div>`;
 }
 function renderContainer(node, className, options) {
     const mergedVectorSrc = options.vectorGroupSources?.[node.id];
     if (mergedVectorSrc) {
-        const srcSet = options.vectorGroupSrcSets?.[node.id];
-        const srcSetAttribute = srcSet ? ` srcset="${escapeHtml(srcSet)}"` : '';
-        return `<div class="${className}"><img src="${escapeHtml(mergedVectorSrc)}"${srcSetAttribute} alt="${escapeHtml(node.name)}" style="position:absolute;left:0;top:0;width:100%;height:100%;" /></div>`;
+        return `<div class="${className}"><img src="${escapeHtml(mergedVectorSrc)}" alt="${escapeHtml(node.name)}" style="position:absolute;left:0;top:0;width:100%;height:100%;" /></div>`;
     }
     return `<div class="${className}">${node.children
         .map((child) => renderNode(child, options))

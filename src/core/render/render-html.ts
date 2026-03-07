@@ -11,9 +11,7 @@ export interface RenderHtmlOptions {
   bitmapSources?: Record<string, string>;
   inlineSvg?: boolean;
   vectorGroupSources?: Record<string, string>;
-  vectorGroupSrcSets?: Record<string, string>;
   vectorSources?: Record<string, string>;
-  vectorSrcSets?: Record<string, string>;
 }
 
 function escapeHtml(value: string): string {
@@ -68,9 +66,7 @@ function renderNode(node: IrNode, options: RenderHtmlOptions): string {
     }
 
     const src = options.vectorSources?.[node.id] ?? '';
-    const srcSet = options.vectorSrcSets?.[node.id];
-    const srcSetAttribute = srcSet ? ` srcset="${escapeHtml(srcSet)}"` : '';
-    return `<img class="${className}" src="${escapeHtml(src)}"${srcSetAttribute} alt="${escapeHtml(node.name)}" />`;
+    return `<img class="${className}" src="${escapeHtml(src)}" alt="${escapeHtml(node.name)}" />`;
   }
 
   return `<div class="${className}"></div>`;
@@ -83,9 +79,7 @@ function renderContainer(
 ): string {
   const mergedVectorSrc = options.vectorGroupSources?.[node.id];
   if (mergedVectorSrc) {
-    const srcSet = options.vectorGroupSrcSets?.[node.id];
-    const srcSetAttribute = srcSet ? ` srcset="${escapeHtml(srcSet)}"` : '';
-    return `<div class="${className}"><img src="${escapeHtml(mergedVectorSrc)}"${srcSetAttribute} alt="${escapeHtml(node.name)}" style="position:absolute;left:0;top:0;width:100%;height:100%;" /></div>`;
+    return `<div class="${className}"><img src="${escapeHtml(mergedVectorSrc)}" alt="${escapeHtml(node.name)}" style="position:absolute;left:0;top:0;width:100%;height:100%;" /></div>`;
   }
 
   return `<div class="${className}">${node.children

@@ -53,6 +53,7 @@ node dist/cli.js build /path/to/file.sketch --out-dir ./dist
 - `--page <name>`：只导出指定 page
 - `--artboard <name>`：只导出指定 artboard
 - `--svg-mode <file|inline>`：SVG 输出模式，默认 `file`
+- `--vector-png-scale <2|4|8>`：矢量降级 PNG 的倍率档位，默认 `4`
 
 ## 输出目录
 
@@ -77,8 +78,8 @@ dist/
 - 纯色、按 Sketch `from/to` 方向映射的线性渐变、边框、阴影、透明度、旋转
 - 文本字体族/字重/斜体归一化，例如 `PingFangSC-Semibold -> PingFang SC 600`
 - 多段 attributed text 的颜色分段输出，以及从 `points.cornerRadius` 还原圆角
-- 小尺寸纯矢量 icon 组会自动合并并栅格化导出为单个 PNG（同时导出 1x + `@2x`，默认优先使用 1x 避免超小图标失真），避免碎片化 `<img>` 叠加和缩放失真
-- 小尺寸 symbol 内单矢量图标会自动降级导出为 PNG（1x + `@2x` + `srcset`），减少浏览器 SVG 渲染差异带来的毛刺/形变
+- 小尺寸纯矢量 icon 组会自动合并并栅格化导出为单个 PNG（仅输出 `@2x/@4x/@8x` 档位，默认 `@4x`），避免碎片化 `<img>` 叠加和缩放失真
+- 小尺寸 symbol 内单矢量图标会自动降级导出为 PNG（仅输出 `@2x/@4x/@8x` 档位，HTML 默认使用 `@4x`），减少浏览器 SVG 渲染差异带来的毛刺/形变
 - PNG / SVG / 字体资源导出
 - PNG 默认保持原图导出避免重采样失真；仅当源图恰好匹配 2x 显示尺寸时导出为 `@2x.png`
 - `report.json` 增加 `vectorPathOverflow` 检测结果，自动标记 symbol 展开后路径坐标超出 frame 的可疑 vector

@@ -2,6 +2,12 @@ import { basename, extname } from 'node:path';
 import { Resvg } from '@resvg/resvg-js';
 import { PNG } from 'pngjs';
 import { renderSvgGroupNode, renderSvgNode } from '../render/render-svg.js';
+function normalizeRasterScale(rawScale) {
+    if (rawScale === 2 || rawScale === 4 || rawScale === 8) {
+        return rawScale;
+    }
+    return 4;
+}
 function toSlug(value) {
     return value
         .toLowerCase()
@@ -65,12 +71,11 @@ export function extractBitmapAssets(archive, artboards) {
         ];
     });
 }
-export function extractVectorAssets(artboards) {
+export function extractVectorAssets(artboards, options = {}) {
+    const rasterScale = normalizeRasterScale(options.rasterScale);
     const assets = [];
     const nodeAssetPaths = {};
-    const nodeAssetSrcSets = {};
     const groupAssetPaths = {};
-    const groupAssetSrcSets = {};
     const groupedVectorIds = new Set();
     const shouldRasterizeSingleVector = (node) => node.fromSymbolInstance === true &&
         node.frame.width <= 24 &&
@@ -83,12 +88,9 @@ export function extractVectorAssets(artboards) {
     for (const artboard of artboards) {
         walkNodes(artboard, (node) => {
             if (isMergeableVectorGroup(node)) {
-                const exported = createSvgGroupAssets(node);
-                assets.push(exported.base, exported.retina);
-                groupAssetPaths[node.id] = exported.base.outputPath;
-                if (node.frame.width > 24 || node.frame.height > 24) {
-                    groupAssetSrcSets[node.id] = `${exported.retina.outputPath} 2x`;
-                }
+                const asset = createSvgGroupAsset(node, rasterScale);
+                assets.push(asset);
+                groupAssetPaths[node.id] = asset.outputPath;
                 for (const child of node.children) {
                     if (child.kind === 'vector') {
                         groupedVectorIds.add(child.id);
@@ -103,10 +105,9 @@ export function extractVectorAssets(artboards) {
                 return;
             }
             if (shouldRasterizeSingleVector(node)) {
-                const rasterized = createVectorPngAssets(node);
-                assets.push(rasterized.base, rasterized.retina);
-                nodeAssetPaths[node.id] = rasterized.base.outputPath;
-                nodeAssetSrcSets[node.id] = `${rasterized.retina.outputPath} 2x`;
+                const asset = createVectorPngAsset(node, rasterScale);
+                assets.push(asset);
+                nodeAssetPaths[node.id] = asset.outputPath;
                 return;
             }
             const asset = createSvgAsset(node);
@@ -117,9 +118,7 @@ export function extractVectorAssets(artboards) {
     return {
         assets,
         nodeAssetPaths,
-        nodeAssetSrcSets,
-        groupAssetPaths,
-        groupAssetSrcSets
+        groupAssetPaths
     };
 }
 export function createSvgAsset(node) {
@@ -142,23 +141,14 @@ function renderVectorPng(node, scale) {
         .asPng();
     return Buffer.from(png);
 }
-export function createVectorPngAssets(node) {
+export function createVectorPngAsset(node, rasterScale = 4) {
+    const scale = normalizeRasterScale(Math.round(rasterScale));
     const sourceRef = `vector-${node.name}-${node.id}.png`;
-    const base = {
-        kind: 'png',
-        sourceRef,
-        outputPath: createAssetPath('png', sourceRef),
-        content: renderVectorPng(node, 1)
-    };
-    const retina = {
-        kind: 'png',
-        sourceRef,
-        outputPath: createAssetPath('png', sourceRef, '@2x'),
-        content: renderVectorPng(node, 2)
-    };
     return {
-        base,
-        retina
+        kind: 'png',
+        sourceRef,
+        outputPath: createAssetPath('png', sourceRef, `@${scale}x`),
+        content: renderVectorPng(node, scale)
     };
 }
 function renderGroupPng(node, scale) {
@@ -173,23 +163,14 @@ function renderGroupPng(node, scale) {
         .asPng();
     return Buffer.from(png);
 }
-export function createSvgGroupAssets(node) {
+export function createSvgGroupAsset(node, rasterScale = 4) {
+    const scale = normalizeRasterScale(Math.round(rasterScale));
     const sourceRef = `vector-group-${node.name}-${node.id}.png`;
-    const base = {
-        kind: 'png',
-        sourceRef,
-        outputPath: createAssetPath('png', sourceRef),
-        content: renderGroupPng(node, 1)
-    };
-    const retina = {
-        kind: 'png',
-        sourceRef,
-        outputPath: createAssetPath('png', sourceRef, '@2x'),
-        content: renderGroupPng(node, 2)
-    };
     return {
-        base,
-        retina
+        kind: 'png',
+        sourceRef,
+        outputPath: createAssetPath('png', sourceRef, `@${scale}x`),
+        content: renderGroupPng(node, scale)
     };
 }
 export function extractFontAssets(archive) {

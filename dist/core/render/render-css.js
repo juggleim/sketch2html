@@ -34,15 +34,12 @@ function resolveNodeBox(node) {
     let height = node.frame.height;
     if (node.kind === 'vector') {
         const strokeWidth = node.style.borders[0]?.width ?? 0;
-        if (strokeWidth > 0) {
-            if (width === 0) {
-                left -= strokeWidth / 2;
-                width = strokeWidth;
-            }
-            if (height === 0) {
-                top -= strokeWidth / 2;
-                height = strokeWidth;
-            }
+        const strokeBleed = strokeWidth > 0 ? strokeWidth / 2 : 0;
+        if (strokeBleed > 0) {
+            left -= strokeBleed;
+            top -= strokeBleed;
+            width += strokeBleed * 2;
+            height += strokeBleed * 2;
         }
     }
     return {
@@ -66,7 +63,10 @@ function baseNodeCss(node) {
         rules.push(`transform: rotate(${node.rotation}deg);`);
         rules.push(`transform-origin: top left;`);
     }
-    const supportsBoxStyles = node.kind !== 'text' && node.kind !== 'vector' && node.kind !== 'bitmap';
+    const supportsBoxStyles = node.kind !== 'text' &&
+        node.kind !== 'vector' &&
+        node.kind !== 'bitmap' &&
+        !(node.kind === 'container' && node.sourceClass === 'symbolInstance');
     if (supportsBoxStyles) {
         const firstFill = node.style.fills[0];
         if (firstFill?.type === 'solid') {

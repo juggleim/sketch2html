@@ -50,17 +50,13 @@ function resolveNodeBox(node: IrNode): {
 
   if (node.kind === 'vector') {
     const strokeWidth = node.style.borders[0]?.width ?? 0;
+    const strokeBleed = strokeWidth > 0 ? strokeWidth / 2 : 0;
 
-    if (strokeWidth > 0) {
-      if (width === 0) {
-        left -= strokeWidth / 2;
-        width = strokeWidth;
-      }
-
-      if (height === 0) {
-        top -= strokeWidth / 2;
-        height = strokeWidth;
-      }
+    if (strokeBleed > 0) {
+      left -= strokeBleed;
+      top -= strokeBleed;
+      width += strokeBleed * 2;
+      height += strokeBleed * 2;
     }
   }
 
@@ -89,7 +85,10 @@ function baseNodeCss(node: IrNode): string[] {
   }
 
   const supportsBoxStyles =
-    node.kind !== 'text' && node.kind !== 'vector' && node.kind !== 'bitmap';
+    node.kind !== 'text' &&
+    node.kind !== 'vector' &&
+    node.kind !== 'bitmap' &&
+    !(node.kind === 'container' && node.sourceClass === 'symbolInstance');
 
   if (supportsBoxStyles) {
     const firstFill = node.style.fills[0];

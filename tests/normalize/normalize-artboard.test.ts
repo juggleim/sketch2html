@@ -158,6 +158,31 @@ describe('normalizeArtboard', () => {
     expect(symbolVector.pathData[0]).toContain('L 10 10');
   });
 
+  it('applies symbol instance fill tint and style scaling to nested vectors', async () => {
+    input = await createTestSketch({
+      withSymbol: true,
+      withVectorInSymbol: true,
+      withFilledSymbolInstance: true
+    });
+    const archive = await readSketchArchive(input.filePath);
+    const ir = normalizeArtboard(archive, 'Demo Artboard');
+
+    const walk = (node: { kind: string; children?: any[]; name?: string }): any[] => {
+      const current = node.kind === 'vector' ? [node] : [];
+      const children = (node.children ?? []).flatMap((child) => walk(child));
+      return [...current, ...children];
+    };
+
+    const vectors = walk(ir);
+    const symbolVector = vectors.find((node) => node.name === 'Symbol Vector');
+
+    expect(symbolVector).toBeDefined();
+    expect(symbolVector.style.borders[0].width).toBeCloseTo(0.5, 6);
+    expect(symbolVector.style.borders[0].color.r).toBe(1);
+    expect(symbolVector.style.borders[0].color.g).toBe(1);
+    expect(symbolVector.style.borders[0].color.b).toBe(1);
+  });
+
   it('uses sketch curve handle direction correctly when building bezier paths', async () => {
     input = await createTestSketch({ withCurveDirectionVector: true });
     const archive = await readSketchArchive(input.filePath);

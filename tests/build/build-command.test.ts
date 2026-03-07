@@ -138,12 +138,10 @@ describe('build command', () => {
     expect(result.exitCode).toBe(0);
     expect(
       result.writtenFiles?.some(
-        (file) => file.startsWith('assets/png/') && file.includes('vector-symbol-vector')
-      )
-    ).toBe(true);
-    expect(
-      result.writtenFiles?.some(
-        (file) => file.startsWith('assets/png/') && file.includes('vector-symbol-vector') && file.includes('@2x')
+        (file) =>
+          file.startsWith('assets/png/') &&
+          file.includes('vector-symbol-vector') &&
+          file.includes('@4x.png')
       )
     ).toBe(true);
     expect(
@@ -154,7 +152,36 @@ describe('build command', () => {
 
     const htmlPath = result.writtenFiles?.find((file) => file.startsWith('artboards/'));
     const html = await readFile(join(outDir, htmlPath!), 'utf8');
-    expect(html).toContain('srcset="../assets/png/vector-symbol-vector');
-    expect(html).toContain('@2x.png 2x');
+    expect(html).toContain('src="../assets/png/vector-symbol-vector');
+    expect(html).toContain('@4x.png');
+    expect(html).not.toContain('srcset=');
+  });
+
+  it('supports vector png scale 8x and uses it in html src', async () => {
+    input = await createTestSketch({ withSymbol: true, withVectorInSymbol: true });
+    outDir = await mkdtemp(join(tmpdir(), 'sketch2html-build-'));
+
+    const result = await runCli([
+      'build',
+      input.filePath,
+      '--out-dir',
+      outDir,
+      '--vector-png-scale',
+      '8'
+    ]);
+
+    expect(result.exitCode).toBe(0);
+    expect(
+      result.writtenFiles?.some(
+        (file) =>
+          file.startsWith('assets/png/') &&
+          file.includes('vector-symbol-vector') &&
+          file.includes('@8x.png')
+      )
+    ).toBe(true);
+
+    const htmlPath = result.writtenFiles?.find((file) => file.startsWith('artboards/'));
+    const html = await readFile(join(outDir, htmlPath!), 'utf8');
+    expect(html).toContain('@8x.png');
   });
 });

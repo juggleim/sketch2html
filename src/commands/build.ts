@@ -16,6 +16,7 @@ interface BuildOptions {
   outDir: string;
   page?: string;
   svgMode: 'file' | 'inline';
+  vectorPngScale: number;
 }
 
 interface FontReference {
@@ -24,6 +25,14 @@ interface FontReference {
     _ref?: string;
   };
   postscriptNames?: string[];
+}
+
+function normalizeVectorPngScale(rawScale: number | undefined): 2 | 4 | 8 {
+  if (rawScale === 2 || rawScale === 4 || rawScale === 8) {
+    return rawScale;
+  }
+
+  return 4;
 }
 
 function toSlug(value: string): string {
@@ -37,7 +46,8 @@ function parseBuildArgs(args: string[]): { inputPath: string | null; options: Bu
   let inputPath: string | null = null;
   const options: BuildOptions = {
     outDir: resolve(process.cwd(), 'dist'),
-    svgMode: 'file'
+    svgMode: 'file',
+    vectorPngScale: 4
   };
 
   for (let index = 0; index < args.length; index += 1) {
@@ -74,6 +84,15 @@ function parseBuildArgs(args: string[]): { inputPath: string | null; options: Bu
       const svgMode = args[index + 1];
       if (svgMode === 'inline' || svgMode === 'file') {
         options.svgMode = svgMode;
+      }
+      index += 1;
+      continue;
+    }
+
+    if (value === '--vector-png-scale') {
+      const parsed = Number.parseInt(args[index + 1] ?? '', 10);
+      if (Number.isFinite(parsed)) {
+        options.vectorPngScale = normalizeVectorPngScale(parsed);
       }
       index += 1;
     }
@@ -285,7 +304,7 @@ export async function runBuildCommand(args: string[]): Promise<CliResult> {
     return {
       exitCode: 1,
       stdout: '',
-      stderr: 'Usage: sketch2html build <input.sketch> [--out-dir <dir>] [--page <name>] [--artboard <name>] [--svg-mode file|inline]'
+      stderr: 'Usage: sketch2html build <input.sketch> [--out-dir <dir>] [--page <name>] [--artboard <name>] [--svg-mode file|inline] [--vector-png-scale <2|4|8>=4]'
     };
   }
 
@@ -309,8 +328,8 @@ export async function runBuildCommand(args: string[]): Promise<CliResult> {
     const bitmapAssets = extractBitmapAssets(archive, artboards);
     const vectorAssets =
       options.svgMode === 'file'
-        ? extractVectorAssets(artboards)
-        : { assets: [], nodeAssetPaths: {}, nodeAssetSrcSets: {}, groupAssetPaths: {}, groupAssetSrcSets: {} };
+        ? extractVectorAssets(artboards, { rasterScale: options.vectorPngScale })
+        : { assets: [], nodeAssetPaths: {}, groupAssetPaths: {} };
     const fontAssets = extractFontAssets(archive);
     const allAssets = [...bitmapAssets, ...vectorAssets.assets, ...fontAssets];
 
@@ -323,22 +342,10 @@ export async function runBuildCommand(args: string[]): Promise<CliResult> {
         `../assets/${outputPath}`
       ])
     );
-    const vectorSrcSetMap = Object.fromEntries(
-      Object.entries(vectorAssets.nodeAssetSrcSets).map(([nodeId, srcSet]) => [
-        nodeId,
-        `../assets/${srcSet}`
-      ])
-    );
     const vectorGroupPathMap = Object.fromEntries(
       Object.entries(vectorAssets.groupAssetPaths).map(([nodeId, outputPath]) => [
         nodeId,
         `../assets/${outputPath}`
-      ])
-    );
-    const vectorGroupSrcSetMap = Object.fromEntries(
-      Object.entries(vectorAssets.groupAssetSrcSets).map(([nodeId, srcSet]) => [
-        nodeId,
-        `../assets/${srcSet}`
       ])
     );
     const fontPathMap = Object.fromEntries(
@@ -371,9 +378,7 @@ export async function runBuildCommand(args: string[]): Promise<CliResult> {
       const rendered = renderArtboardHtml(artboard, {
         bitmapSources: bitmapPathMap,
         vectorSources: vectorPathMap,
-        vectorSrcSets: vectorSrcSetMap,
         vectorGroupSources: vectorGroupPathMap,
-        vectorGroupSrcSets: vectorGroupSrcSetMap,
         inlineSvg: options.svgMode === 'inline'
       });
 

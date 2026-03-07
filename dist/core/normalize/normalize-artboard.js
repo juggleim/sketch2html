@@ -211,6 +211,68 @@ function scaleFrame(frame, scaleX, scaleY) {
         height: frame.height * scaleY
     };
 }
+function scaleStyle(style, scaleX, scaleY) {
+    const geometricScale = (Math.abs(scaleX) + Math.abs(scaleY)) / 2;
+    return {
+        ...style,
+        strokeDashArray: style.strokeDashArray.map((value) => value * geometricScale),
+        borders: style.borders.map((border) => ({
+            ...border,
+            width: border.width * geometricScale
+        })),
+        shadows: style.shadows.map((shadow) => ({
+            ...shadow,
+            x: shadow.x * scaleX,
+            y: shadow.y * scaleY,
+            blur: shadow.blur * geometricScale,
+            spread: shadow.spread * geometricScale
+        })),
+        borderRadius: style.borderRadius * geometricScale
+    };
+}
+function tintColor(base, tint) {
+    return {
+        r: tint.r,
+        g: tint.g,
+        b: tint.b,
+        a: Math.max(0, Math.min(1, base.a * tint.a))
+    };
+}
+function tintSymbolVectorNode(node, tint) {
+    const hasSolidFill = node.style.fills.some((fill) => fill.type === 'solid');
+    const hasBorder = node.style.borders.length > 0;
+    if (!hasSolidFill && !hasBorder) {
+        return node;
+    }
+    return {
+        ...node,
+        style: {
+            ...node.style,
+            fills: node.style.fills.map((fill) => fill.type === 'solid'
+                ? {
+                    ...fill,
+                    color: tintColor(fill.color, tint)
+                }
+                : fill),
+            borders: node.style.borders.map((border) => ({
+                ...border,
+                color: tintColor(border.color, tint)
+            }))
+        }
+    };
+}
+function applySymbolTint(node, tint) {
+    if (node.kind === 'vector') {
+        return tintSymbolVectorNode(node, tint);
+    }
+    if (node.kind === 'container' || node.kind === 'artboard' || node.kind === 'symbol') {
+        return {
+            ...node,
+            children: node.children.map((child) => applySymbolTint(child, tint))
+        };
+    }
+    return node;
+}
 function scalePathData(pathData, scaleX, scaleY) {
     const tokens = pathData.trim().split(/\s+/).filter((token) => token.length > 0);
     const result = [];
@@ -245,20 +307,26 @@ function scalePathData(pathData, scaleX, scaleY) {
     }
     return result.join(' ');
 }
-function cloneNodeWithScale(node, scaleX, scaleY, fromSymbolInstance = false) {
+function cloneNodeWithScale(node, scaleX, scaleY, fromSymbolInstance = false, symbolInstanceId) {
     const scaledFrame = scaleFrame(node.frame, scaleX, scaleY);
+    const scaledStyle = scaleStyle(node.style, scaleX, scaleY);
+    const scaledId = fromSymbolInstance && symbolInstanceId ? `${node.id}--${symbolInstanceId}` : node.id;
     if (node.kind === 'container' || node.kind === 'artboard' || node.kind === 'symbol') {
         return {
             ...node,
+            id: scaledId,
             frame: scaledFrame,
+            style: scaledStyle,
             fromSymbolInstance,
-            children: node.children.map((child) => cloneNodeWithScale(child, scaleX, scaleY, fromSymbolInstance))
+            children: node.children.map((child) => cloneNodeWithScale(child, scaleX, scaleY, fromSymbolInstance, symbolInstanceId))
         };
     }
     if (node.kind === 'text') {
         return {
             ...node,
+            id: scaledId,
             frame: scaledFrame,
+            style: scaledStyle,
             fromSymbolInstance,
             fontSize: node.fontSize * scaleY,
             lineHeight: node.lineHeight * scaleY,
@@ -268,14 +336,18 @@ function cloneNodeWithScale(node, scaleX, scaleY, fromSymbolInstance = false) {
     if (node.kind === 'vector') {
         return {
             ...node,
+            id: scaledId,
             frame: scaledFrame,
+            style: scaledStyle,
             fromSymbolInstance,
             pathData: node.pathData.map((path) => scalePathData(path, scaleX, scaleY))
         };
     }
     return {
         ...node,
+        id: scaledId,
         frame: scaledFrame,
+        style: scaledStyle,
         fromSymbolInstance
     };
 }
@@ -296,10 +368,14 @@ function normalizeLayer(layer, symbolIndex) {
         const masterFrame = normalizeFrame(master ?? {});
         const scaleX = masterFrame.width > 0 ? base.frame.width / masterFrame.width : toNumber(layer.scale, 1);
         const scaleY = masterFrame.height > 0 ? base.frame.height / masterFrame.height : toNumber(layer.scale, 1);
-        const children = (master?.layers ?? [])
+        const unstyledChildren = (master?.layers ?? [])
             .map((child) => normalizeLayer(child, symbolIndex))
             .filter((child) => child !== null)
-            .map((child) => cloneNodeWithScale(child, scaleX, scaleY, true));
+            .map((child) => cloneNodeWithScale(child, scaleX, scaleY, true, base.id));
+        const tintFill = base.style.fills.find((fill) => fill.type === 'solid');
+        const children = tintFill?.type === 'solid'
+            ? unstyledChildren.map((child) => applySymbolTint(child, tintFill.color))
+            : unstyledChildren;
         const container = {
             ...base,
             kind: 'container',

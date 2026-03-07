@@ -115,4 +115,28 @@ describe('renderArtboardHtml', () => {
     expect(vectorBlock).not.toContain('background:');
     expect(vectorBlock).not.toContain('border:');
   });
+
+  it('does not paint symbol instance wrappers as css backgrounds', async () => {
+    input = await createTestSketch({
+      withSymbol: true,
+      withVectorInSymbol: true,
+      withFilledSymbolInstance: true
+    });
+    const archive = await readSketchArchive(input.filePath);
+    const artboard = normalizeArtboard(archive, 'Demo Artboard');
+    const symbolInstanceNode = artboard.children.find(
+      (node) => node.kind === 'container' && node.sourceClass === 'symbolInstance'
+    );
+    const rendered = renderArtboardHtml(artboard);
+
+    expect(symbolInstanceNode).toBeDefined();
+
+    const symbolBlock = rendered.css
+      .split('\n\n')
+      .find((block) => block.includes(`.${getNodeClassName(symbolInstanceNode!)}`));
+
+    expect(symbolBlock).toBeDefined();
+    expect(symbolBlock).not.toContain('background:');
+    expect(symbolBlock).not.toContain('border:');
+  });
 });

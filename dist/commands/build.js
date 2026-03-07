@@ -7,6 +7,12 @@ import { analyzeVectorPathOverflow } from '../core/inspect/analyze-vector-overfl
 import { normalizeArtboard } from '../core/normalize/normalize-artboard.js';
 import { buildReport } from '../core/report/build-report.js';
 import { renderArtboardHtml } from '../core/render/render-html.js';
+function normalizeVectorPngScale(rawScale) {
+    if (rawScale === 2 || rawScale === 4 || rawScale === 8) {
+        return rawScale;
+    }
+    return 4;
+}
 function toSlug(value) {
     return value
         .toLowerCase()
@@ -17,7 +23,8 @@ function parseBuildArgs(args) {
     let inputPath = null;
     const options = {
         outDir: resolve(process.cwd(), 'dist'),
-        svgMode: 'file'
+        svgMode: 'file',
+        vectorPngScale: 4
     };
     for (let index = 0; index < args.length; index += 1) {
         const value = args[index];
@@ -47,6 +54,14 @@ function parseBuildArgs(args) {
             const svgMode = args[index + 1];
             if (svgMode === 'inline' || svgMode === 'file') {
                 options.svgMode = svgMode;
+            }
+            index += 1;
+            continue;
+        }
+        if (value === '--vector-png-scale') {
+            const parsed = Number.parseInt(args[index + 1] ?? '', 10);
+            if (Number.isFinite(parsed)) {
+                options.vectorPngScale = normalizeVectorPngScale(parsed);
             }
             index += 1;
         }
@@ -215,7 +230,7 @@ export async function runBuildCommand(args) {
         return {
             exitCode: 1,
             stdout: '',
-            stderr: 'Usage: sketch2html build <input.sketch> [--out-dir <dir>] [--page <name>] [--artboard <name>] [--svg-mode file|inline]'
+            stderr: 'Usage: sketch2html build <input.sketch> [--out-dir <dir>] [--page <name>] [--artboard <name>] [--svg-mode file|inline] [--vector-png-scale <2|4|8>=4]'
         };
     }
     try {
@@ -232,8 +247,8 @@ export async function runBuildCommand(args) {
         const vectorPathOverflow = analyzeVectorPathOverflow(artboards);
         const bitmapAssets = extractBitmapAssets(archive, artboards);
         const vectorAssets = options.svgMode === 'file'
-            ? extractVectorAssets(artboards)
-            : { assets: [], nodeAssetPaths: {}, nodeAssetSrcSets: {}, groupAssetPaths: {}, groupAssetSrcSets: {} };
+            ? extractVectorAssets(artboards, { rasterScale: options.vectorPngScale })
+            : { assets: [], nodeAssetPaths: {}, groupAssetPaths: {} };
         const fontAssets = extractFontAssets(archive);
         const allAssets = [...bitmapAssets, ...vectorAssets.assets, ...fontAssets];
         const bitmapPathMap = Object.fromEntries(bitmapAssets.map((asset) => [asset.sourceRef, `../assets/${asset.outputPath}`]));
@@ -241,17 +256,9 @@ export async function runBuildCommand(args) {
             nodeId,
             `../assets/${outputPath}`
         ]));
-        const vectorSrcSetMap = Object.fromEntries(Object.entries(vectorAssets.nodeAssetSrcSets).map(([nodeId, srcSet]) => [
-            nodeId,
-            `../assets/${srcSet}`
-        ]));
         const vectorGroupPathMap = Object.fromEntries(Object.entries(vectorAssets.groupAssetPaths).map(([nodeId, outputPath]) => [
             nodeId,
             `../assets/${outputPath}`
-        ]));
-        const vectorGroupSrcSetMap = Object.fromEntries(Object.entries(vectorAssets.groupAssetSrcSets).map(([nodeId, srcSet]) => [
-            nodeId,
-            `../assets/${srcSet}`
         ]));
         const fontPathMap = Object.fromEntries(fontAssets.map((asset) => [asset.sourceRef, `../assets/${asset.outputPath}`]));
         const usedHtmlNames = new Set();
@@ -273,9 +280,7 @@ export async function runBuildCommand(args) {
             const rendered = renderArtboardHtml(artboard, {
                 bitmapSources: bitmapPathMap,
                 vectorSources: vectorPathMap,
-                vectorSrcSets: vectorSrcSetMap,
                 vectorGroupSources: vectorGroupPathMap,
-                vectorGroupSrcSets: vectorGroupSrcSetMap,
                 inlineSvg: options.svgMode === 'inline'
             });
             files.push({

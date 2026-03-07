@@ -115,9 +115,10 @@ describe('renderSvgNode', () => {
 
     const svg = renderSvgNode(node);
 
-    expect(svg).toContain('viewBox="0 0 3 1.5"');
+    expect(svg).toContain('viewBox="0 0 4.5 1.5"');
+    expect(svg).toContain('width="4.5"');
     expect(svg).toContain('height="1.5"');
-    expect(svg).toContain('transform="translate(0 0.75)"');
+    expect(svg).toContain('transform="translate(0.75 0.75)"');
   });
 
   it('respects sketch stroke options instead of forcing round joins', () => {

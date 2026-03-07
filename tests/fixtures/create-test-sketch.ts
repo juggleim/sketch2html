@@ -24,6 +24,7 @@ interface CreateTestSketchOptions {
   withStrokeOptionsVector?: boolean;
   withCurveDirectionVector?: boolean;
   withVectorInSymbol?: boolean;
+  withFilledSymbolInstance?: boolean;
   withVector?: boolean;
 }
 
@@ -1071,7 +1072,22 @@ function createArtboardPage(options: CreateTestSketchOptions) {
           opacity: 1,
           blendMode: 0
         },
-        fills: []
+        fills: options.withFilledSymbolInstance
+          ? [
+              {
+                _class: 'fill',
+                isEnabled: true,
+                fillType: 0,
+                color: {
+                  _class: 'color',
+                  red: 1,
+                  green: 1,
+                  blue: 1,
+                  alpha: 1
+                }
+              }
+            ]
+          : []
       },
       overrideValues: []
     });
