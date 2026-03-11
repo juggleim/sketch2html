@@ -81,7 +81,7 @@ function baseNodeCss(node: IrNode): string[] {
 
   if (node.rotation !== 0) {
     rules.push(`transform: rotate(${node.rotation}deg);`);
-    rules.push(`transform-origin: top left;`);
+    rules.push(`transform-origin: ${node.kind === 'vector' ? 'center center' : 'top left'};`);
   }
 
   const supportsBoxStyles =
@@ -126,6 +126,20 @@ function baseNodeCss(node: IrNode): string[] {
     rules.push(`box-shadow: ${shadows};`);
   }
 
+  if (node.kind === 'bitmap') {
+    rules.push(`object-fit: cover;`);
+
+    if (node.style.borderRadius > 0) {
+      rules.push(`border-radius: ${node.style.borderRadius}px;`);
+    }
+
+    const firstBorder = node.style.borders[0];
+    if (firstBorder) {
+      rules.push(`border: ${firstBorder.width}px solid ${toCssColor(firstBorder.color)};`);
+      rules.push(`box-sizing: border-box;`);
+    }
+  }
+
   return rules;
 }
 
@@ -152,7 +166,7 @@ function walkNodeCss(node: IrNode, cssBlocks: string[]): void {
   }
 
   if (node.kind === 'container') {
-    rules.push(`overflow: visible;`);
+    rules.push(`overflow: ${node.clipsContent ? 'hidden' : 'visible'};`);
   }
 
   cssBlocks.push(`${selectorForNode(node)} {\n  ${rules.join('\n  ')}\n}`);

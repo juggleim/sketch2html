@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { readSketchArchive } from '../../src/core/archive/read-sketch-archive.ts';
 import { normalizeArtboard } from '../../src/core/normalize/normalize-artboard.ts';
+import type { ArtboardNode } from '../../src/core/normalize/ir-types.ts';
 import { renderArtboardHtml } from '../../src/core/render/render-html.ts';
 import { getNodeClassName } from '../../src/core/render/render-css.ts';
 import { createTestSketch, type TestSketch } from '../fixtures/create-test-sketch.ts';
@@ -98,6 +99,20 @@ describe('renderArtboardHtml', () => {
     expect(rendered.html).toContain('<span style="font-family: PingFang SC; font-weight: 400; font-style: normal; color: rgba(36, 101, 255, 1);">去注册</span>');
   });
 
+  it('applies fallback link color for uniform-color protocol and brand segments', async () => {
+    input = await createTestSketch({ withUniformLinkLikeText: true });
+    const archive = await readSketchArchive(input.filePath);
+    const artboard = normalizeArtboard(archive, 'Demo Artboard');
+    const rendered = renderArtboardHtml(artboard);
+
+    expect(rendered.html).toContain('《用户协议》</span>');
+    expect(rendered.html).toContain('《隐私政策》</span>');
+    expect(rendered.html).toContain('Juggle Chat</span>');
+    expect(rendered.html).toContain('color: rgba(36, 101, 255, 1);">《用户协议》</span>');
+    expect(rendered.html).toContain('color: rgba(36, 101, 255, 1);">《隐私政策》</span>');
+    expect(rendered.html).toContain('color: rgba(36, 101, 255, 1);"> Juggle Chat</span>');
+  });
+
   it('does not paint vector wrappers with css backgrounds or borders', async () => {
     input = await createTestSketch({ withVector: true });
     const archive = await readSketchArchive(input.filePath);
@@ -138,5 +153,84 @@ describe('renderArtboardHtml', () => {
     expect(symbolBlock).toBeDefined();
     expect(symbolBlock).not.toContain('background:');
     expect(symbolBlock).not.toContain('border:');
+  });
+
+  it('clips masked containers and rotates vector nodes around center', () => {
+    const artboard: ArtboardNode = {
+      id: 'a1',
+      name: 'A1',
+      kind: 'artboard',
+      pageId: 'p1',
+      pageName: 'Page',
+      frame: { x: 0, y: 0, width: 100, height: 100 },
+      style: {
+        opacity: 1,
+        blendMode: 0,
+        strokeLineCap: 'butt',
+        strokeLineJoin: 'miter',
+        strokeMiterLimit: 10,
+        strokeDashArray: [],
+        windingRule: 'nonzero',
+        fills: [],
+        borders: [],
+        shadows: [],
+        borderRadius: 0
+      },
+      rotation: 0,
+      sourceClass: 'artboard',
+      children: [
+        {
+          id: 'masked',
+          name: 'Masked',
+          kind: 'container',
+          frame: { x: 0, y: 0, width: 40, height: 40 },
+          style: {
+            opacity: 1,
+            blendMode: 0,
+            strokeLineCap: 'butt',
+            strokeLineJoin: 'miter',
+            strokeMiterLimit: 10,
+            strokeDashArray: [],
+            windingRule: 'nonzero',
+            fills: [],
+            borders: [],
+            shadows: [],
+            borderRadius: 10
+          },
+          rotation: 0,
+          sourceClass: 'group',
+          clipsContent: true,
+          children: []
+        },
+        {
+          id: 'rot-vector',
+          name: 'Rot',
+          kind: 'vector',
+          frame: { x: 10, y: 10, width: 12, height: 12 },
+          style: {
+            opacity: 1,
+            blendMode: 0,
+            strokeLineCap: 'butt',
+            strokeLineJoin: 'miter',
+            strokeMiterLimit: 10,
+            strokeDashArray: [],
+            windingRule: 'nonzero',
+            fills: [],
+            borders: [],
+            shadows: [],
+            borderRadius: 0
+          },
+          rotation: 45,
+          sourceClass: 'shapePath',
+          pathData: ['M 0 0 L 12 12']
+        }
+      ]
+    };
+
+    const rendered = renderArtboardHtml(artboard);
+    expect(rendered.css).toContain('.node-masked');
+    expect(rendered.css).toContain('overflow: hidden;');
+    expect(rendered.css).toContain('.node-rot-vector');
+    expect(rendered.css).toContain('transform-origin: center center;');
   });
 });

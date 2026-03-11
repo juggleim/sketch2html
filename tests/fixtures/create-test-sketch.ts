@@ -19,9 +19,12 @@ interface CreateTestSketchOptions {
   withVectorCluster?: boolean;
   withOffsetVector?: boolean;
   withRichText?: boolean;
+  withUniformLinkLikeText?: boolean;
   withRoundedRectangle?: boolean;
+  withPatternFillBitmap?: boolean;
   withSymbol?: boolean;
   withStrokeOptionsVector?: boolean;
+  withTopLevelGroupCanvas?: boolean;
   withCurveDirectionVector?: boolean;
   withVectorInSymbol?: boolean;
   withFilledSymbolInstance?: boolean;
@@ -354,6 +357,119 @@ function createRichTextLayer(): Record<string, unknown> {
               maximumLineHeight: 20,
               minimumLineHeight: 20
             }
+          }
+        }
+      ]
+    }
+  };
+}
+
+function createUniformLinkLikeTextLayer(): Record<string, unknown> {
+  const grayColor = {
+    _class: 'color',
+    red: 0.5215686274509804,
+    green: 0.5215686274509804,
+    blue: 0.5215686274509804,
+    alpha: 1
+  };
+
+  return {
+    _class: 'text',
+    do_objectID: randomUUID(),
+    name: 'Uniform Link-like Text',
+    frame: {
+      _class: 'rect',
+      x: 24,
+      y: 236,
+      width: 260,
+      height: 20
+    },
+    style: {
+      _class: 'style',
+      contextSettings: {
+        _class: 'graphicsContextSettings',
+        opacity: 1,
+        blendMode: 0
+      },
+      fills: []
+    },
+    attributedString: {
+      _class: 'attributedString',
+      string: '点击下一步操作即表示您同意我们的《用户协议》和《隐私政策》 Juggle Chat',
+      attributes: [
+        {
+          _class: 'stringAttribute',
+          length: 16,
+          location: 0,
+          attributes: {
+            MSAttributedStringFontAttribute: {
+              _class: 'fontDescriptor',
+              attributes: {
+                name: 'PingFangSC-Regular',
+                size: 14
+              }
+            },
+            MSAttributedStringColorAttribute: grayColor
+          }
+        },
+        {
+          _class: 'stringAttribute',
+          length: 6,
+          location: 16,
+          attributes: {
+            MSAttributedStringFontAttribute: {
+              _class: 'fontDescriptor',
+              attributes: {
+                name: 'PingFangSC-Regular',
+                size: 14
+              }
+            },
+            MSAttributedStringColorAttribute: grayColor
+          }
+        },
+        {
+          _class: 'stringAttribute',
+          length: 1,
+          location: 22,
+          attributes: {
+            MSAttributedStringFontAttribute: {
+              _class: 'fontDescriptor',
+              attributes: {
+                name: 'PingFangSC-Regular',
+                size: 14
+              }
+            },
+            MSAttributedStringColorAttribute: grayColor
+          }
+        },
+        {
+          _class: 'stringAttribute',
+          length: 6,
+          location: 23,
+          attributes: {
+            MSAttributedStringFontAttribute: {
+              _class: 'fontDescriptor',
+              attributes: {
+                name: 'PingFangSC-Regular',
+                size: 14
+              }
+            },
+            MSAttributedStringColorAttribute: grayColor
+          }
+        },
+        {
+          _class: 'stringAttribute',
+          length: 12,
+          location: 29,
+          attributes: {
+            MSAttributedStringFontAttribute: {
+              _class: 'fontDescriptor',
+              attributes: {
+                name: 'PingFangSC-Regular',
+                size: 14
+              }
+            },
+            MSAttributedStringColorAttribute: grayColor
           }
         }
       ]
@@ -882,6 +998,42 @@ function createBitmapLayer(size: number): Record<string, unknown> {
   };
 }
 
+function createPatternFillRectangleLayer(size: number): Record<string, unknown> {
+  return {
+    _class: 'rectangle',
+    do_objectID: randomUUID(),
+    name: 'Pattern Fill Image',
+    frame: {
+      _class: 'rect',
+      x: 120,
+      y: 180,
+      width: size,
+      height: size
+    },
+    style: {
+      _class: 'style',
+      contextSettings: {
+        _class: 'graphicsContextSettings',
+        opacity: 1,
+        blendMode: 0
+      },
+      fills: [
+        {
+          _class: 'fill',
+          isEnabled: true,
+          fillType: 4,
+          image: {
+            _class: 'MSJSONFileReference',
+            _ref_class: 'MSImageData',
+            _ref: 'images/pattern-image.png'
+          }
+        }
+      ],
+      borders: []
+    }
+  };
+}
+
 function createEmptyVectorLayer(): Record<string, unknown> {
   return {
     _class: 'shapeGroup',
@@ -993,6 +1145,34 @@ function createSymbolMasterPage(options: CreateTestSketchOptions) {
   };
 }
 
+function createTopLevelGroupCanvas(): Record<string, unknown> {
+  return {
+    _class: 'group',
+    do_objectID: 'demo-group-canvas-id',
+    name: 'Demo Group Canvas',
+    frame: {
+      _class: 'rect',
+      x: 420,
+      y: 0,
+      width: 240,
+      height: 160
+    },
+    style: {
+      _class: 'style',
+      contextSettings: {
+        _class: 'graphicsContextSettings',
+        opacity: 1,
+        blendMode: 0
+      },
+      fills: []
+    },
+    layers: [
+      createRoundedRectangleLayer(),
+      createTextLayer({ name: 'Group Canvas Title', text: 'Group Canvas Title', x: 24, y: 32 })
+    ]
+  };
+}
+
 function createArtboardPage(options: CreateTestSketchOptions) {
   const layers: Record<string, unknown>[] = [
     createBackgroundLayer(),
@@ -1043,8 +1223,16 @@ function createArtboardPage(options: CreateTestSketchOptions) {
     layers.push(createRichTextLayer());
   }
 
+  if (options.withUniformLinkLikeText) {
+    layers.push(createUniformLinkLikeTextLayer());
+  }
+
   if (options.withBitmap) {
     layers.push(createBitmapLayer(options.bitmapFrameSize ?? 16));
+  }
+
+  if (options.withPatternFillBitmap) {
+    layers.push(createPatternFillRectangleLayer(options.bitmapFrameSize ?? 16));
   }
 
   if (options.withEmptyVector) {
@@ -1093,34 +1281,39 @@ function createArtboardPage(options: CreateTestSketchOptions) {
     });
   }
 
+  const artboardLayer = {
+    _class: 'artboard',
+    do_objectID: DEMO_ARTBOARD_ID,
+    name: 'Demo Artboard',
+    frame: {
+      _class: 'rect',
+      x: 0,
+      y: 0,
+      width: 375,
+      height: 812
+    },
+    style: {
+      _class: 'style',
+      contextSettings: {
+        _class: 'graphicsContextSettings',
+        opacity: 1,
+        blendMode: 0
+      },
+      fills: []
+    },
+    layers
+  };
+
+  const pageLayers: Record<string, unknown>[] = [artboardLayer];
+  if (options.withTopLevelGroupCanvas) {
+    pageLayers.push(createTopLevelGroupCanvas());
+  }
+
   return {
     _class: 'page',
     do_objectID: DEMO_PAGE_ID,
     name: 'app',
-    layers: [
-      {
-        _class: 'artboard',
-        do_objectID: DEMO_ARTBOARD_ID,
-        name: 'Demo Artboard',
-        frame: {
-          _class: 'rect',
-          x: 0,
-          y: 0,
-          width: 375,
-          height: 812
-        },
-        style: {
-          _class: 'style',
-          contextSettings: {
-            _class: 'graphicsContextSettings',
-            opacity: 1,
-            blendMode: 0
-          },
-          fills: []
-        },
-        layers
-      }
-    ]
+    layers: pageLayers
   };
 }
 
@@ -1159,6 +1352,11 @@ export async function createTestSketch(
     ...(options.withBitmap
       ? {
           'images/demo-image.png': createSolidPng(options.bitmapSourceSize ?? 1)
+        }
+      : {}),
+    ...(options.withPatternFillBitmap
+      ? {
+          'images/pattern-image.png': createSolidPng(options.bitmapSourceSize ?? 1)
         }
       : {}),
     ...(options.withFontReference

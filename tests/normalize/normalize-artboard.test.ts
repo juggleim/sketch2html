@@ -107,6 +107,24 @@ describe('normalizeArtboard', () => {
     expect(roundedNode?.style.borderRadius).toBe(10);
   });
 
+  it('normalizes pattern-filled rectangles as bitmap nodes', async () => {
+    input = await createTestSketch({
+      withPatternFillBitmap: true,
+      bitmapFrameSize: 16,
+      bitmapSourceSize: 16
+    });
+    const archive = await readSketchArchive(input.filePath);
+    const ir = normalizeArtboard(archive, 'Demo Artboard');
+    const patternNode = ir.children.find((node) => node.name === 'Pattern Fill Image');
+
+    expect(patternNode?.kind).toBe('bitmap');
+    if (patternNode?.kind !== 'bitmap') {
+      throw new Error('Pattern Fill Image not normalized as bitmap');
+    }
+
+    expect(patternNode.imageRef).toBe('images/pattern-image.png');
+  });
+
   it('keeps child frame offsets when flattening shapeGroup paths', async () => {
     input = await createTestSketch({ withOffsetVector: true });
     const archive = await readSketchArchive(input.filePath);

@@ -19,6 +19,9 @@ export interface SketchFill {
   isEnabled?: boolean;
   fillType?: number;
   color?: SketchColor;
+  image?: SketchImageReference;
+  patternImage?: SketchImageReference;
+  noiseImage?: SketchImageReference;
   gradient?: {
     _class?: 'gradient';
     from?: string;

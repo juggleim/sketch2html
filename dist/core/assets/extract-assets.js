@@ -48,17 +48,23 @@ export function extractBitmapAssets(archive, artboards) {
         const targetWidth = usage.maxWidth * 2;
         const targetHeight = usage.maxHeight * 2;
         if (extension === '.png') {
-            const source = PNG.sync.read(entry);
-            const canExport2x = source.width === targetWidth && source.height === targetHeight;
-            if (canExport2x) {
-                return [
-                    {
-                        kind: 'png',
-                        sourceRef: ref,
-                        outputPath: createAssetPath('png', ref, '@2x'),
-                        content: Buffer.from(entry)
-                    }
-                ];
+            try {
+                const source = PNG.sync.read(entry);
+                const canExport2x = source.width === targetWidth && source.height === targetHeight;
+                if (canExport2x) {
+                    return [
+                        {
+                            kind: 'png',
+                            sourceRef: ref,
+                            outputPath: createAssetPath('png', ref, '@2x'),
+                            content: Buffer.from(entry)
+                        }
+                    ];
+                }
+            }
+            catch {
+                // Some Sketch exports contain non-standard PNG streams.
+                // Fall back to raw export instead of failing the entire build.
             }
         }
         return [
@@ -77,26 +83,49 @@ export function extractVectorAssets(artboards, options = {}) {
     const nodeAssetPaths = {};
     const groupAssetPaths = {};
     const groupedVectorIds = new Set();
-    const shouldRasterizeSingleVector = (node) => node.fromSymbolInstance === true &&
-        node.frame.width <= 24 &&
-        node.frame.height <= 24;
+    const shouldRasterizeSingleVector = (node) => {
+        const width = node.frame.width;
+        const height = node.frame.height;
+        if (width <= 0 || height <= 0) {
+            return false;
+        }
+        const isSmallIcon = width <= 32 && height <= 32;
+        if (!isSmallIcon) {
+            return false;
+        }
+        return node.fromSymbolInstance === true || node.name === 'Union';
+    };
+    const isVisuallyEmptyContainer = (node) => node.kind === 'container' &&
+        node.children.length === 0 &&
+        node.style.fills.length === 0 &&
+        node.style.borders.length === 0 &&
+        node.style.shadows.length === 0 &&
+        node.style.borderRadius <= 0;
     const isMergeableVectorGroup = (node) => node.kind === 'container' &&
         node.children.length >= 2 &&
-        node.children.every((child) => child.kind === 'vector' && child.pathData.length > 0) &&
-        node.frame.width <= 48 &&
-        node.frame.height <= 48;
+        node.frame.width > 0 &&
+        node.frame.height > 0 &&
+        node.frame.width <= 64 &&
+        node.frame.height <= 64 &&
+        node.children.filter((child) => child.kind === 'vector' && child.pathData.length > 0).length >= 2 &&
+        node.children.every((child) => (child.kind === 'vector' && child.pathData.length > 0) || isVisuallyEmptyContainer(child));
     for (const artboard of artboards) {
         walkNodes(artboard, (node) => {
             if (isMergeableVectorGroup(node)) {
-                const asset = createSvgGroupAsset(node, rasterScale);
-                assets.push(asset);
-                groupAssetPaths[node.id] = asset.outputPath;
-                for (const child of node.children) {
-                    if (child.kind === 'vector') {
-                        groupedVectorIds.add(child.id);
+                try {
+                    const asset = createSvgGroupAsset(node, rasterScale);
+                    assets.push(asset);
+                    groupAssetPaths[node.id] = asset.outputPath;
+                    for (const child of node.children) {
+                        if (child.kind === 'vector') {
+                            groupedVectorIds.add(child.id);
+                        }
                     }
+                    return;
                 }
-                return;
+                catch {
+                    // Fallback to per-vector export when group rasterization fails.
+                }
             }
             if (node.kind !== 'vector' || node.pathData.length === 0) {
                 return;
@@ -105,9 +134,16 @@ export function extractVectorAssets(artboards, options = {}) {
                 return;
             }
             if (shouldRasterizeSingleVector(node)) {
-                const asset = createVectorPngAsset(node, rasterScale);
-                assets.push(asset);
-                nodeAssetPaths[node.id] = asset.outputPath;
+                try {
+                    const asset = createVectorPngAsset(node, rasterScale);
+                    assets.push(asset);
+                    nodeAssetPaths[node.id] = asset.outputPath;
+                }
+                catch {
+                    const asset = createSvgAsset(node);
+                    assets.push(asset);
+                    nodeAssetPaths[node.id] = asset.outputPath;
+                }
                 return;
             }
             const asset = createSvgAsset(node);

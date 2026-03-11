@@ -123,7 +123,7 @@ export async function analyzeSketch(filePath: string): Promise<SketchAnalysis> {
   const pages = archive.pages.map((page) => {
     const payload = page.payload as SketchPagePayload;
     const artboardCount = (payload.layers ?? []).filter(
-      (layer) => layer._class === 'artboard'
+      (layer) => layer._class === 'artboard' || layer._class === 'group'
     ).length;
 
     return {
@@ -137,7 +137,7 @@ export async function analyzeSketch(filePath: string): Promise<SketchAnalysis> {
     const payload = page.payload as SketchPagePayload;
 
     return (payload.layers ?? []).flatMap((layer) => {
-      if (layer._class !== 'artboard') {
+      if (layer._class !== 'artboard' && layer._class !== 'group') {
         walkLayerTree(layer, layerCounts, riskCounts);
         return [];
       }
@@ -149,7 +149,7 @@ export async function analyzeSketch(filePath: string): Promise<SketchAnalysis> {
           id: layer.do_objectID ?? layer.name ?? 'unknown-artboard',
           pageId: page.id,
           pageName: page.name,
-          name: layer.name ?? 'Untitled Artboard',
+          name: layer.name ?? 'Untitled Canvas',
           width: layer.frame?.width ?? 0,
           height: layer.frame?.height ?? 0
         }

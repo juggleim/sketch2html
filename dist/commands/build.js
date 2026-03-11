@@ -4,7 +4,7 @@ import { readSketchArchive } from '../core/archive/read-sketch-archive.js';
 import { writeOutputFiles } from '../core/emit/write-output.js';
 import { normalizeFontDescriptor } from '../core/fonts/normalize-font-descriptor.js';
 import { analyzeVectorPathOverflow } from '../core/inspect/analyze-vector-overflow.js';
-import { normalizeArtboard } from '../core/normalize/normalize-artboard.js';
+import { normalizeCanvas } from '../core/normalize/normalize-artboard.js';
 import { buildReport } from '../core/report/build-report.js';
 import { renderArtboardHtml } from '../core/render/render-html.js';
 function normalizeVectorPngScale(rawScale) {
@@ -75,7 +75,7 @@ function getSelectedArtboards(archive, options) {
         }
         const payload = page.payload;
         return (payload.layers ?? []).flatMap((layer) => {
-            if (layer._class !== 'artboard') {
+            if (layer._class !== 'artboard' && layer._class !== 'group') {
                 return [];
             }
             const id = layer.do_objectID ?? '';
@@ -224,6 +224,27 @@ function createIndexDocument(artboards) {
 </html>
 `;
 }
+function namespaceNode(node, prefix) {
+    const namespacedId = `${prefix}__${node.id}`;
+    if (node.kind === 'container' || node.kind === 'symbol' || node.kind === 'artboard') {
+        return {
+            ...node,
+            id: namespacedId,
+            children: node.children.map((child) => namespaceNode(child, prefix))
+        };
+    }
+    return {
+        ...node,
+        id: namespacedId
+    };
+}
+function namespaceArtboardNodes(artboard) {
+    const prefix = toSlug(artboard.id || artboard.name || 'canvas');
+    return {
+        ...artboard,
+        children: artboard.children.map((child) => namespaceNode(child, prefix))
+    };
+}
 export async function runBuildCommand(args) {
     const { inputPath, options } = parseBuildArgs(args);
     if (!inputPath) {
@@ -243,7 +264,7 @@ export async function runBuildCommand(args) {
                 stderr: 'No artboards matched the current filters'
             };
         }
-        const artboards = selectedArtboards.map((artboard) => normalizeArtboard(archive, artboard.id || artboard.name));
+        const artboards = selectedArtboards.map((artboard) => namespaceArtboardNodes(normalizeCanvas(archive, artboard.id || artboard.name)));
         const vectorPathOverflow = analyzeVectorPathOverflow(artboards);
         const bitmapAssets = extractBitmapAssets(archive, artboards);
         const vectorAssets = options.svgMode === 'file'

@@ -3,14 +3,14 @@ function formatInspectOutput(inputPath, report) {
     const lines = [
         `Sketch: ${inputPath}`,
         `Pages: ${report.pages.length}`,
-        `Artboards: ${report.artboards.length}`,
+        `Canvases: ${report.artboards.length}`,
         '',
         'Page List:'
     ];
     for (const page of report.pages) {
-        lines.push(`- ${page.name} (${page.artboardCount} artboards)`);
+        lines.push(`- ${page.name} (${page.artboardCount} canvases)`);
     }
-    lines.push('', 'Artboards:');
+    lines.push('', 'Canvases:');
     for (const artboard of report.artboards) {
         lines.push(`- ${artboard.pageName} / ${artboard.name} (${artboard.width}x${artboard.height})`);
     }

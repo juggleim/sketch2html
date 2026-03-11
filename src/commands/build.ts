@@ -6,7 +6,8 @@ import { writeOutputFiles, type OutputFile } from '../core/emit/write-output.js'
 import { normalizeFontDescriptor } from '../core/fonts/normalize-font-descriptor.js';
 import { analyzeVectorPathOverflow } from '../core/inspect/analyze-vector-overflow.js';
 import type { SketchPage } from '../core/model/sketch-types.js';
-import { normalizeArtboard } from '../core/normalize/normalize-artboard.js';
+import { normalizeCanvas } from '../core/normalize/normalize-artboard.js';
+import type { ArtboardNode, IrNode } from '../core/normalize/ir-types.js';
 import { buildReport } from '../core/report/build-report.js';
 import { renderArtboardHtml } from '../core/render/render-html.js';
 import type { CliResult } from '../index.js';
@@ -113,7 +114,7 @@ function getSelectedArtboards(
     const payload = page.payload as SketchPage;
 
     return (payload.layers ?? []).flatMap((layer) => {
-      if (layer._class !== 'artboard') {
+      if (layer._class !== 'artboard' && layer._class !== 'group') {
         return [];
       }
 
@@ -297,6 +298,31 @@ function createIndexDocument(
 `;
 }
 
+function namespaceNode(node: IrNode, prefix: string): IrNode {
+  const namespacedId = `${prefix}__${node.id}`;
+
+  if (node.kind === 'container' || node.kind === 'symbol' || node.kind === 'artboard') {
+    return {
+      ...node,
+      id: namespacedId,
+      children: node.children.map((child) => namespaceNode(child, prefix))
+    };
+  }
+
+  return {
+    ...node,
+    id: namespacedId
+  };
+}
+
+function namespaceArtboardNodes(artboard: ArtboardNode): ArtboardNode {
+  const prefix = toSlug(artboard.id || artboard.name || 'canvas');
+  return {
+    ...artboard,
+    children: artboard.children.map((child) => namespaceNode(child, prefix))
+  };
+}
+
 export async function runBuildCommand(args: string[]): Promise<CliResult> {
   const { inputPath, options } = parseBuildArgs(args);
 
@@ -321,7 +347,7 @@ export async function runBuildCommand(args: string[]): Promise<CliResult> {
     }
 
     const artboards = selectedArtboards.map((artboard) =>
-      normalizeArtboard(archive, artboard.id || artboard.name)
+      namespaceArtboardNodes(normalizeCanvas(archive, artboard.id || artboard.name))
     );
 
     const vectorPathOverflow = analyzeVectorPathOverflow(artboards);

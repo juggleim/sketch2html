@@ -67,6 +67,8 @@ interface IrBaseNode {
     rotation: number;
     sourceClass: string;
     fromSymbolInstance?: boolean;
+    hasClippingMask?: boolean;
+    clipsContent?: boolean;
 }
 export interface ArtboardNode extends IrBaseNode {
     kind: 'artboard';

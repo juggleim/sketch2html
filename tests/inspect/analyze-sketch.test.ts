@@ -19,4 +19,12 @@ describe('analyzeSketch', () => {
     expect(report.layerCounts.text).toBe(1);
     expect(report.riskCounts.blur).toBe(0);
   });
+
+  it('includes top-level groups as exportable canvases', async () => {
+    input = await createTestSketch({ withTopLevelGroupCanvas: true });
+    const report = await analyzeSketch(input.filePath);
+
+    expect(report.artboards.some((canvas) => canvas.name === 'Demo Artboard')).toBe(true);
+    expect(report.artboards.some((canvas) => canvas.name === 'Demo Group Canvas')).toBe(true);
+  });
 });

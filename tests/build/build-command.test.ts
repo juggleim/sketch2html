@@ -30,10 +30,29 @@ describe('build command', () => {
     expect(result.writtenFiles).toContain('report.json');
     expect(result.writtenFiles?.some((file) => file.startsWith('artboards/'))).toBe(true);
     expect(result.writtenFiles?.some((file) => file.startsWith('assets/png/'))).toBe(true);
-    expect(result.writtenFiles?.some((file) => file.startsWith('assets/svg/'))).toBe(true);
+    expect(
+      result.writtenFiles?.some(
+        (file) => file.startsWith('assets/svg/') || file.startsWith('assets/png/vector-')
+      )
+    ).toBe(true);
 
     const indexHtml = await readFile(join(outDir, 'index.html'), 'utf8');
     expect(indexHtml).toContain('Demo Artboard');
+  });
+
+  it('exports top-level groups as canvases in index and artboard pages', async () => {
+    input = await createTestSketch({ withTopLevelGroupCanvas: true });
+    outDir = await mkdtemp(join(tmpdir(), 'sketch2html-build-'));
+
+    const result = await runCli(['build', input.filePath, '--out-dir', outDir]);
+
+    expect(result.exitCode).toBe(0);
+    const artboardPages = (result.writtenFiles ?? []).filter((file) => file.startsWith('artboards/'));
+    expect(artboardPages.length).toBe(2);
+
+    const indexHtml = await readFile(join(outDir, 'index.html'), 'utf8');
+    expect(indexHtml).toContain('Demo Artboard');
+    expect(indexHtml).toContain('Demo Group Canvas');
   });
 
   it('prefers exporting bitmap assets as @2x png when source resolution allows it', async () => {
@@ -56,6 +75,29 @@ describe('build command', () => {
 
     expect(png.width).toBe(4);
     expect(png.height).toBe(4);
+  });
+
+  it('exports pattern-filled rectangles as bitmap image assets', async () => {
+    input = await createTestSketch({
+      withPatternFillBitmap: true,
+      bitmapFrameSize: 16,
+      bitmapSourceSize: 16
+    });
+    outDir = await mkdtemp(join(tmpdir(), 'sketch2html-build-'));
+
+    const result = await runCli(['build', input.filePath, '--out-dir', outDir]);
+
+    expect(result.exitCode).toBe(0);
+    expect(
+      result.writtenFiles?.some(
+        (file) => file.startsWith('assets/png/') && file.includes('pattern-image')
+      )
+    ).toBe(true);
+
+    const htmlPath = result.writtenFiles?.find((file) => file.startsWith('artboards/'));
+    const html = await readFile(join(outDir, htmlPath!), 'utf8');
+    expect(html).toContain('alt="Pattern Fill Image"');
+    expect(html).toContain('../assets/png/pattern-image.png');
   });
 
   it('emits font-face rules with normalized family, weight and style', async () => {

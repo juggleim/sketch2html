@@ -49,6 +49,18 @@ function normalizeFills(fills) {
     }
     return normalized;
 }
+function resolveImageFillRef(layer) {
+    for (const fill of layer.style?.fills ?? []) {
+        if (!fill.isEnabled || fill.fillType !== 4) {
+            continue;
+        }
+        const ref = fill.image?._ref ?? fill.patternImage?._ref ?? fill.noiseImage?._ref;
+        if (ref) {
+            return ref;
+        }
+    }
+    return null;
+}
 function normalizeStrokeLineCap(lineCapStyle) {
     if (lineCapStyle === 1) {
         return 'round';
@@ -184,7 +196,7 @@ function buildTextSegments(layer, fallbackColor) {
     if (runs.length === 0) {
         return [];
     }
-    return runs.flatMap((run) => {
+    const segments = runs.flatMap((run) => {
         const start = toNumber(run.location);
         const end = start + toNumber(run.length);
         const content = text.slice(start, end);
@@ -201,6 +213,36 @@ function buildTextSegments(layer, fallbackColor) {
                 color: normalizeColor(run.attributes?.MSAttributedStringColorAttribute, fallbackColor)
             }
         ];
+    });
+    if (segments.length <= 1) {
+        return segments;
+    }
+    const first = segments[0]?.color;
+    const allSameColor = first !== undefined &&
+        segments.every((segment) => Math.abs(segment.color.r - first.r) < 0.0001 &&
+            Math.abs(segment.color.g - first.g) < 0.0001 &&
+            Math.abs(segment.color.b - first.b) < 0.0001 &&
+            Math.abs(segment.color.a - first.a) < 0.0001);
+    if (!allSameColor) {
+        return segments;
+    }
+    const fallbackLinkColor = {
+        r: 0.139573320746422,
+        g: 0.396897196769714,
+        b: 1,
+        a: 1
+    };
+    return segments.map((segment) => {
+        const content = segment.text.trim();
+        const isProtocolText = /^《[^》]+》$/.test(content);
+        const isBrandText = /juggle\s+chat/i.test(content);
+        if (!isProtocolText && !isBrandText) {
+            return segment;
+        }
+        return {
+            ...segment,
+            color: fallbackLinkColor
+        };
     });
 }
 function scaleFrame(frame, scaleX, scaleY) {
@@ -361,8 +403,21 @@ function normalizeLayer(layer, symbolIndex) {
         frame: normalizeFrame(layer),
         style: normalizeStyle(layer),
         rotation: toNumber(layer.rotation),
-        sourceClass: layer._class ?? 'unknown'
+        sourceClass: layer._class ?? 'unknown',
+        hasClippingMask: layer.hasClippingMask === true
     };
+    const imageFillRef = resolveImageFillRef(layer);
+    if (imageFillRef &&
+        (layer._class === 'rectangle' ||
+            layer._class === 'shapeGroup' ||
+            layer._class === 'shapePath')) {
+        const bitmapNode = {
+            ...base,
+            kind: 'bitmap',
+            imageRef: imageFillRef
+        };
+        return bitmapNode;
+    }
     if (layer._class === 'symbolInstance' && layer.symbolID) {
         const master = symbolIndex.get(layer.symbolID);
         const masterFrame = normalizeFrame(master ?? {});
@@ -418,10 +473,34 @@ function normalizeLayer(layer, symbolIndex) {
         };
         return bitmapNode;
     }
-    if (layer._class === 'shapeGroup' || layer._class === 'shapePath') {
-        const pathData = layer._class === 'shapePath'
-            ? buildPathData(layer.points, base.frame, layer.isClosed ?? false)
-            : (layer.layers ?? []).flatMap((child) => buildPathData(child.points, normalizeFrame(child), child.isClosed ?? false, toNumber(child.frame?.x), toNumber(child.frame?.y)));
+    if (layer._class === 'shapePath') {
+        const pathData = buildPathData(layer.points, base.frame, layer.isClosed ?? false);
+        if (pathData.length === 0) {
+            return null;
+        }
+        const vectorNode = {
+            ...base,
+            kind: 'vector',
+            pathData
+        };
+        return vectorNode;
+    }
+    if (layer._class === 'shapeGroup') {
+        const hasOwnPaint = base.style.fills.length > 0 || base.style.borders.length > 0;
+        if (!hasOwnPaint && (layer.layers?.length ?? 0) > 0) {
+            const children = (layer.layers ?? [])
+                .map((child) => normalizeLayer(child, symbolIndex))
+                .filter((child) => child !== null);
+            if (children.length > 0) {
+                const containerNode = {
+                    ...base,
+                    kind: 'container',
+                    children
+                };
+                return containerNode;
+            }
+        }
+        const pathData = (layer.layers ?? []).flatMap((child) => buildPathData(child.points, normalizeFrame(child), child.isClosed ?? false, toNumber(child.frame?.x), toNumber(child.frame?.y)));
         if (pathData.length === 0) {
             return null;
         }
@@ -435,9 +514,36 @@ function normalizeLayer(layer, symbolIndex) {
     const children = (layer.layers ?? [])
         .map((child) => normalizeLayer(child, symbolIndex))
         .filter((child) => child !== null);
+    const clippingMaskChild = children.find((child) => child.hasClippingMask === true);
+    const hasFullSizeClippingMask = clippingMaskChild !== undefined &&
+        Math.abs(clippingMaskChild.frame.x) < 0.01 &&
+        Math.abs(clippingMaskChild.frame.y) < 0.01 &&
+        Math.abs(clippingMaskChild.frame.width - base.frame.width) < 0.01 &&
+        Math.abs(clippingMaskChild.frame.height - base.frame.height) < 0.01;
+    const isLikelyButtonContainer = /按钮|button/i.test(base.name);
+    const shouldForceButtonRadius = isLikelyButtonContainer &&
+        base.style.borderRadius <= 0 &&
+        children.some((child) => child.frame.x >= -0.01 &&
+            child.frame.y >= -0.01 &&
+            Math.abs(child.frame.width - base.frame.width) < 0.01 &&
+            Math.abs(child.frame.height - base.frame.height) < 0.01 &&
+            child.style.fills.length > 0);
+    const forcedButtonRadius = shouldForceButtonRadius
+        ? Math.min(base.frame.height / 2, base.frame.height / 5)
+        : 0;
+    const inheritedRadius = hasFullSizeClippingMask &&
+        base.style.borderRadius <= 0 &&
+        (clippingMaskChild?.style.borderRadius ?? 0) > 0
+        ? clippingMaskChild.style.borderRadius
+        : base.style.borderRadius || forcedButtonRadius;
     const container = {
         ...base,
         kind: 'container',
+        style: {
+            ...base.style,
+            borderRadius: inheritedRadius
+        },
+        clipsContent: hasFullSizeClippingMask || forcedButtonRadius > 0,
         children
     };
     return container;
@@ -472,5 +578,36 @@ export function normalizeArtboard(archive, artboardNameOrId) {
         }
     }
     throw new Error(`Artboard not found: ${artboardNameOrId}`);
+}
+export function normalizeCanvas(archive, canvasNameOrId) {
+    const symbolIndex = buildSymbolIndex(archive);
+    for (const page of archive.pages) {
+        const payload = page.payload;
+        for (const layer of payload.layers ?? []) {
+            if (layer._class !== 'artboard' && layer._class !== 'group') {
+                continue;
+            }
+            const layerId = layer.do_objectID ?? '';
+            const layerName = layer.name ?? '';
+            if (layerId !== canvasNameOrId && layerName !== canvasNameOrId) {
+                continue;
+            }
+            return {
+                id: layerId || layerName,
+                name: layerName || layerId || 'Untitled Canvas',
+                kind: 'artboard',
+                pageId: page.id,
+                pageName: page.name,
+                frame: normalizeFrame(layer),
+                style: normalizeStyle(layer),
+                rotation: toNumber(layer.rotation),
+                sourceClass: layer._class ?? 'unknown',
+                children: (layer.layers ?? [])
+                    .map((child) => normalizeLayer(child, symbolIndex))
+                    .filter((child) => child !== null)
+            };
+        }
+    }
+    throw new Error(`Canvas not found: ${canvasNameOrId}`);
 }
 //# sourceMappingURL=normalize-artboard.js.map

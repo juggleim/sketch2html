@@ -7,37 +7,150 @@ function toSvgColor(color) {
     }
     return `rgba(${red}, ${green}, ${blue}, ${color.a})`;
 }
+function parseGradientPoint(point) {
+    const normalized = point.replace(/[{}]/g, '');
+    const [xText, yText] = normalized.split(',').map((part) => part.trim());
+    return {
+        x: Number.parseFloat(xText ?? '0'),
+        y: Number.parseFloat(yText ?? '0')
+    };
+}
+function toSvgIdentifier(value) {
+    return value
+        .toLowerCase()
+        .replace(/[^a-z0-9_-]+/g, '-')
+        .replace(/^-+|-+$/g, '');
+}
+function updateBounds(bounds, x, y) {
+    if (!bounds) {
+        return {
+            minX: x,
+            minY: y,
+            maxX: x,
+            maxY: y
+        };
+    }
+    return {
+        minX: Math.min(bounds.minX, x),
+        minY: Math.min(bounds.minY, y),
+        maxX: Math.max(bounds.maxX, x),
+        maxY: Math.max(bounds.maxY, y)
+    };
+}
+function parsePathBounds(pathData) {
+    const tokens = pathData.trim().split(/\s+/).filter((token) => token.length > 0);
+    let index = 0;
+    let bounds = null;
+    while (index < tokens.length) {
+        const command = tokens[index];
+        if (command === 'M' || command === 'L') {
+            const x = Number.parseFloat(tokens[index + 1] ?? '');
+            const y = Number.parseFloat(tokens[index + 2] ?? '');
+            if (Number.isFinite(x) && Number.isFinite(y)) {
+                bounds = updateBounds(bounds, x, y);
+            }
+            index += 3;
+            continue;
+        }
+        if (command === 'C') {
+            const values = tokens
+                .slice(index + 1, index + 7)
+                .map((token) => Number.parseFloat(token ?? ''));
+            if (values.every((value) => Number.isFinite(value))) {
+                bounds = updateBounds(bounds, values[0], values[1]);
+                bounds = updateBounds(bounds, values[2], values[3]);
+                bounds = updateBounds(bounds, values[4], values[5]);
+            }
+            index += 7;
+            continue;
+        }
+        if (command === 'Z') {
+            index += 1;
+            continue;
+        }
+        index += 1;
+    }
+    return bounds;
+}
+function getVectorPathBounds(node) {
+    let merged = null;
+    for (const pathData of node.pathData) {
+        const bounds = parsePathBounds(pathData);
+        if (!bounds) {
+            continue;
+        }
+        merged = merged
+            ? {
+                minX: Math.min(merged.minX, bounds.minX),
+                minY: Math.min(merged.minY, bounds.minY),
+                maxX: Math.max(merged.maxX, bounds.maxX),
+                maxY: Math.max(merged.maxY, bounds.maxY)
+            }
+            : bounds;
+    }
+    return merged;
+}
 function resolveVectorViewport(node) {
     const strokeWidth = node.style.borders[0]?.width ?? 0;
     const strokeBleed = strokeWidth > 0 ? strokeWidth / 2 : 0;
+    const bounds = getVectorPathBounds(node);
+    const pathMinX = bounds ? bounds.minX - strokeBleed : 0;
+    const pathMinY = bounds ? bounds.minY - strokeBleed : 0;
+    const pathMaxX = bounds ? bounds.maxX + strokeBleed : node.frame.width;
+    const pathMaxY = bounds ? bounds.maxY + strokeBleed : node.frame.height;
+    const minX = Math.min(0, pathMinX);
+    const minY = Math.min(0, pathMinY);
+    const maxX = Math.max(node.frame.width, pathMaxX);
+    const maxY = Math.max(node.frame.height, pathMaxY);
     return {
-        outerOffsetX: -strokeBleed,
-        outerOffsetY: -strokeBleed,
-        width: node.frame.width + strokeBleed * 2,
-        height: node.frame.height + strokeBleed * 2,
-        innerTranslateX: strokeBleed,
-        innerTranslateY: strokeBleed
+        outerOffsetX: minX,
+        outerOffsetY: minY,
+        width: Math.max(0.01, maxX - minX),
+        height: Math.max(0.01, maxY - minY),
+        innerTranslateX: -minX,
+        innerTranslateY: -minY
     };
 }
 function renderVectorPathMarkup(node) {
     const fill = node.style.fills[0];
-    const fillColor = fill?.type === 'solid' ? toSvgColor(fill.color) : 'none';
+    let fillColor = 'none';
+    let defs = '';
+    if (fill?.type === 'solid') {
+        fillColor = toSvgColor(fill.color);
+    }
+    if (fill?.type === 'linear-gradient') {
+        const gradientId = `gradient-${toSvgIdentifier(node.id)}`;
+        const from = parseGradientPoint(fill.gradient.from);
+        const to = parseGradientPoint(fill.gradient.to);
+        const stops = fill.gradient.stops
+            .map((stop) => {
+            const color = toSvgColor({ ...stop.color, a: 1 });
+            return `<stop offset="${Math.round(stop.position * 100)}%" stop-color="${color}" stop-opacity="${stop.color.a}" />`;
+        })
+            .join('');
+        defs = `<defs><linearGradient id="${gradientId}" gradientUnits="objectBoundingBox" x1="${from.x}" y1="${from.y}" x2="${to.x}" y2="${to.y}">${stops}</linearGradient></defs>`;
+        fillColor = `url(#${gradientId})`;
+    }
     const border = node.style.borders[0];
     const strokeAttributes = border
         ? ` stroke="${toSvgColor(border.color)}" stroke-width="${border.width}" stroke-linecap="${node.style.strokeLineCap}" stroke-linejoin="${node.style.strokeLineJoin}" stroke-miterlimit="${node.style.strokeMiterLimit}"${node.style.strokeDashArray.length > 0
             ? ` stroke-dasharray="${node.style.strokeDashArray.join(' ')}"`
             : ''}`
         : '';
-    return node.pathData
-        .map((pathData) => `<path d="${pathData}" fill="${fillColor}" fill-rule="${node.style.windingRule}"${strokeAttributes} />`)
-        .join('');
+    const shouldMergePaths = node.style.windingRule === 'evenodd' && node.pathData.length > 1;
+    const paths = shouldMergePaths
+        ? `<path d="${node.pathData.join(' ')}" fill="${fillColor}" fill-rule="${node.style.windingRule}"${strokeAttributes} />`
+        : node.pathData
+            .map((pathData) => `<path d="${pathData}" fill="${fillColor}" fill-rule="${node.style.windingRule}"${strokeAttributes} />`)
+            .join('');
+    return { defs, paths };
 }
 function renderVectorInnerMarkup(node) {
     const viewport = resolveVectorViewport(node);
-    const paths = renderVectorPathMarkup(node);
+    const { defs, paths } = renderVectorPathMarkup(node);
     const markup = viewport.innerTranslateX === 0 && viewport.innerTranslateY === 0
-        ? paths
-        : `<g transform="translate(${viewport.innerTranslateX} ${viewport.innerTranslateY})">${paths}</g>`;
+        ? `${defs}${paths}`
+        : `${defs}<g transform="translate(${viewport.innerTranslateX} ${viewport.innerTranslateY})">${paths}</g>`;
     return { viewport, markup };
 }
 export function renderSvgNode(node) {
@@ -51,9 +164,10 @@ export function renderSvgGroupNode(node) {
         const { viewport, markup } = renderVectorInnerMarkup(child);
         const translateX = child.frame.x + viewport.outerOffsetX;
         const translateY = child.frame.y + viewport.outerOffsetY;
-        const transform = child.rotation === 0
-            ? `translate(${translateX} ${translateY})`
-            : `translate(${translateX} ${translateY}) rotate(${child.rotation})`;
+        const rotateTransform = child.rotation === 0
+            ? ''
+            : ` rotate(${child.rotation} ${viewport.width / 2} ${viewport.height / 2})`;
+        const transform = `translate(${translateX} ${translateY})${rotateTransform}`;
         return `<g transform="${transform}" opacity="${child.style.opacity}">${markup}</g>`;
     })
         .join('');

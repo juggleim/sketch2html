@@ -14,11 +14,43 @@ function toCssColor(color) {
     const blue = Math.round(color.b * 255);
     return `rgba(${red}, ${green}, ${blue}, ${color.a})`;
 }
+function withFallbackLinkColors(segments) {
+    if (segments.length <= 1) {
+        return segments;
+    }
+    const first = segments[0]?.color;
+    const allSameColor = first !== undefined &&
+        segments.every((segment) => Math.abs(segment.color.r - first.r) < 0.0001 &&
+            Math.abs(segment.color.g - first.g) < 0.0001 &&
+            Math.abs(segment.color.b - first.b) < 0.0001 &&
+            Math.abs(segment.color.a - first.a) < 0.0001);
+    if (!allSameColor) {
+        return segments;
+    }
+    const fallbackLinkColor = {
+        r: 0.139573320746422,
+        g: 0.396897196769714,
+        b: 1,
+        a: 1
+    };
+    return segments.map((segment) => {
+        const content = segment.text.trim();
+        const isProtocolText = /^《[^》]+》$/.test(content);
+        const isBrandText = /juggle\s+chat/i.test(content);
+        if (!isProtocolText && !isBrandText) {
+            return segment;
+        }
+        return {
+            ...segment,
+            color: fallbackLinkColor
+        };
+    });
+}
 function renderTextContent(node) {
     if (node.segments.length <= 1) {
         return escapeHtml(node.text);
     }
-    return node.segments
+    return withFallbackLinkColors(node.segments)
         .map((segment) => `<span style="font-family: ${escapeHtml(segment.fontFamily)}; font-weight: ${segment.fontWeight}; font-style: ${segment.fontStyle}; color: ${toCssColor(segment.color)};">${escapeHtml(segment.text)}</span>`)
         .join('');
 }

@@ -45,7 +45,7 @@ export async function analyzeSketch(filePath) {
     };
     const pages = archive.pages.map((page) => {
         const payload = page.payload;
-        const artboardCount = (payload.layers ?? []).filter((layer) => layer._class === 'artboard').length;
+        const artboardCount = (payload.layers ?? []).filter((layer) => layer._class === 'artboard' || layer._class === 'group').length;
         return {
             id: page.id,
             name: page.name,
@@ -55,7 +55,7 @@ export async function analyzeSketch(filePath) {
     const artboards = archive.pages.flatMap((page) => {
         const payload = page.payload;
         return (payload.layers ?? []).flatMap((layer) => {
-            if (layer._class !== 'artboard') {
+            if (layer._class !== 'artboard' && layer._class !== 'group') {
                 walkLayerTree(layer, layerCounts, riskCounts);
                 return [];
             }
@@ -65,7 +65,7 @@ export async function analyzeSketch(filePath) {
                     id: layer.do_objectID ?? layer.name ?? 'unknown-artboard',
                     pageId: page.id,
                     pageName: page.name,
-                    name: layer.name ?? 'Untitled Artboard',
+                    name: layer.name ?? 'Untitled Canvas',
                     width: layer.frame?.width ?? 0,
                     height: layer.frame?.height ?? 0
                 }
